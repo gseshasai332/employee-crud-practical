@@ -1,56 +1,56 @@
-require("dotenv").config();
-const express = require("express");
-const cors = require("cors");
-const http = require("http");
-const { Server } = require("socket.io");
+const express = require('express');
+const http = require('http');
+const { Server } = require('socket.io');
+const cors = require('cors');
 
 const app = express();
-const server = http.createServer(app);
-
-const allowedOrigin = process.env.FRONTEND_URL || "http://localhost:3000";
-
-app.use(cors({ origin: allowedOrigin }));
+app.use(cors());
 app.use(express.json());
 
+const server = http.createServer(app);
+
+// Initialize Socket.io with open CORS so Vercel can connect
 const io = new Server(server, {
-  cors: { origin: allowedOrigin, methods: ["GET", "POST", "PUT", "DELETE"] },
+  cors: {
+    origin: "*", // Allows connections from any Vercel frontend
+    methods: ["GET", "POST", "PUT", "DELETE"]
+  }
 });
 
-let employees = [
-  { id: 1, name: "Sesha Sai", role: "Full Stack Developer" },
-];
-let nextId = 2;
+// Store employees in memory (or connect your database)
+let employees = [];
 
-app.get("/", (req, res) => res.send("API is running"));
+// Socket.io connection handler
+io.on('connection', (socket) => {
+  console.log('A user connected:', socket.id);
 
-app.get("/employees", (req, res) => res.json(employees));
-
-app.post("/employees", (req, res) => {
-  const { name, role } = req.body;
-  if (!name || !role) return res.status(400).json({ message: "Name and role required" });
-  const newEmp = { id: nextId++, name, role };
-  employees.push(newEmp);
-  io.emit("employeesUpdated", employees);
-  res.status(201).json(newEmp);
+  socket.on('disconnect', () => {
+    console.log('User disconnected:', socket.id);
+  });
 });
 
-app.put("/employees/:id", (req, res) => {
-  const id = Number(req.params.id);
-  const { name, role } = req.body;
-  const emp = employees.find((e) => e.id === id);
-  if (!emp) return res.status(404).json({ message: "Employee not found" });
-  emp.name = name || emp.name;
-  emp.role = role || emp.role;
-  io.emit("employeesUpdated", employees);
-  res.json(emp);
+// Basic health check route
+app.get('/', (req, res) => {
+  res.send('API is running successfully!');
 });
 
-app.delete("/employees/:id", (req, res) => {
-  const id = Number(req.params.id);
-  employees = employees.filter((e) => e.id !== id);
-  io.emit("employeesUpdated", employees);
-  res.json({ message: "Deleted" });
+// Get all employees
+app.get('/employees', (req, res) => {
+  res.json(employees);
+});
+
+// Add employee
+app.post('/employees', (req, res) => {
+  const newEmployee = { id: Date.now().toString(), ...req.body };
+  employees.push(newEmployee);
+  
+  // Broadcast real-time update to all connected Vercel clients
+  io.emit('employeeAdded', newEmployee);
+  
+  res.status(201).json(newEmployee);
 });
 
 const PORT = process.env.PORT || 5000;
-server.listen(PORT, () => console.log(`Server running on port ${PORT}`));
+server.listen(PORT, () => {
+  console.log(`Server running on port ${PORT}`);
+});
