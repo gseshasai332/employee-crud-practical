@@ -10,8 +10,7 @@ type Employee = {
 };
 
 // Use the unique Render backend URL dedicated strictly to THIS second project
-const API = "https://YOUR-SECOND-PROJECT-BACKEND-URL.onrender.com";
-
+const API = "https://employee-crud-practical.onrender.com";
 export default function Home() {
   const [employees, setEmployees] = useState<Employee[]>([]);
   const [name, setName] = useState("");
