@@ -37,10 +37,38 @@ app.get('/employees', (req, res) => {
 });
 
 app.post('/employees', (req, res) => {
-  const newEmployee = { id: Date.now(), ...req.body };
+  const nextId = employees.length > 0 ? Math.max(...employees.map(e => Number(e.id) || 0)) + 1 : 1;
+  const newEmployee = { id: nextId, ...req.body };
   employees.push(newEmployee);
   io.emit('employeeAdded', newEmployee);
   res.status(201).json(newEmployee);
+});
+
+// PUT: Update an employee
+app.put('/employees/:id', (req, res) => {
+  const { id } = req.params;
+  const { name, role } = req.body;
+  const employee = employees.find(e => String(e.id) === String(id));
+  
+  if (!employee) return res.status(404).json({ error: "Employee not found" });
+
+  if (name !== undefined) employee.name = name;
+  if (role !== undefined) employee.role = role;
+
+  io.emit('employeeUpdated', employee);
+  res.json(employee);
+});
+
+// DELETE: Remove an employee
+app.delete('/employees/:id', (req, res) => {
+  const { id } = req.params;
+  const index = employees.findIndex(e => String(e.id) === String(id));
+  
+  if (index === -1) return res.status(404).json({ error: "Employee not found" });
+
+  employees.splice(index, 1);
+  io.emit('employeeDeleted', id);
+  res.json({ success: true, id });
 });
 
 const PORT = process.env.PORT || 5000;
