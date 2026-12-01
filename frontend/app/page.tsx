@@ -9,12 +9,13 @@ type Employee = {
   role: string;
 };
 
-// Use the unique Render backend URL dedicated strictly to THIS second project
 const API = "https://employee-crud-practical.onrender.com";
+
 export default function Home() {
   const [employees, setEmployees] = useState<Employee[]>([]);
   const [name, setName] = useState("");
   const [role, setRole] = useState("");
+  const [editId, setEditId] = useState<number | null>(null);
   const [message, setMessage] = useState("");
   const [socketStatus, setSocketStatus] = useState("Connecting...");
 
@@ -49,27 +50,68 @@ export default function Home() {
       setEmployees((prev) => [...prev, newEmp]);
     });
 
+    socket.on("employeeUpdated", (updatedEmp) => {
+      setEmployees((prev) =>
+        prev.map((emp) => (emp.id === updatedEmp.id ? updatedEmp : emp))
+      );
+    });
+
+    socket.on("employeeDeleted", (deletedId) => {
+      setEmployees((prev) => prev.filter((emp) => String(emp.id) !== String(deletedId)));
+    });
+
     return () => {
       socket.disconnect();
     };
   }, [loadEmployees]);
 
-  const addEmployee = async (e: React.FormEvent) => {
+  const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
     if (!name || !role) return;
 
     try {
-      const res = await fetch(`${API}/employees`, {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ name, role }),
-      });
-      if (res.ok) {
-        setName("");
-        setRole("");
+      if (editId !== null) {
+        // Update existing employee
+        const res = await fetch(`${API}/employees/${editId}`, {
+          method: "PUT",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ name, role }),
+        });
+        if (res.ok) {
+          setName("");
+          setRole("");
+          setEditId(null);
+        }
+      } else {
+        // Add new employee
+        const res = await fetch(`${API}/employees`, {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ name, role }),
+        });
+        if (res.ok) {
+          setName("");
+          setRole("");
+        }
       }
     } catch (err) {
-      console.error("Error adding employee:", err);
+      console.error("Error saving employee:", err);
+    }
+  };
+
+  const handleEditClick = (emp: Employee) => {
+    setEditId(emp.id);
+    setName(emp.name);
+    setRole(emp.role);
+  };
+
+  const handleDelete = async (id: number) => {
+    try {
+      await fetch(`${API}/employees/${id}`, {
+        method: "DELETE",
+      });
+    } catch (err) {
+      console.error("Error deleting employee:", err);
     }
   };
 
@@ -83,7 +125,8 @@ export default function Home() {
 
       {message && <p style={{ color: "red" }}>{message}</p>}
 
-      <form onSubmit={addEmployee} style={{ display: "flex", flexDirection: "column", gap: "10px", margin: "20px 0" }}>
+      <form onSubmit={handleSubmit} style={{ display: "flex", flexDirection: "column", gap: "10px", margin: "20px 0" }}>
+        <h3>{editId !== null ? "Edit Employee" : "Add Employee"}</h3>
         <input
           type="text"
           placeholder="Employee name"
@@ -98,9 +141,20 @@ export default function Home() {
           onChange={(e) => setRole(e.target.value)}
           style={{ padding: "10px", fontSize: "16px" }}
         />
-        <button type="submit" style={{ padding: "10px", background: "#333", color: "#fff", border: "none", cursor: "pointer" }}>
-          Add Employee
-        </button>
+        <div style={{ display: "flex", gap: "10px" }}>
+          <button type="submit" style={{ flex: 1, padding: "10px", background: "#333", color: "#fff", border: "none", cursor: "pointer" }}>
+            {editId !== null ? "Update Employee" : "Add Employee"}
+          </button>
+          {editId !== null && (
+            <button
+              type="button"
+              onClick={() => { setEditId(null); setName(""); setRole(""); }}
+              style={{ padding: "10px", background: "#ccc", color: "#000", border: "none", cursor: "pointer" }}
+            >
+              Cancel
+            </button>
+          )}
+        </div>
       </form>
 
       <h2>Employees ({employees.length})</h2>
@@ -110,6 +164,7 @@ export default function Home() {
             <th style={{ padding: "8px", border: "1px solid #ddd" }}>ID</th>
             <th style={{ padding: "8px", border: "1px solid #ddd" }}>Name</th>
             <th style={{ padding: "8px", border: "1px solid #ddd" }}>Role</th>
+            <th style={{ padding: "8px", border: "1px solid #ddd" }}>Actions</th>
           </tr>
         </thead>
         <tbody>
@@ -118,6 +173,20 @@ export default function Home() {
               <td style={{ padding: "8px", border: "1px solid #ddd" }}>{emp.id}</td>
               <td style={{ padding: "8px", border: "1px solid #ddd" }}>{emp.name}</td>
               <td style={{ padding: "8px", border: "1px solid #ddd" }}>{emp.role}</td>
+              <td style={{ padding: "8px", border: "1px solid #ddd", display: "flex", gap: "5px" }}>
+                <button
+                  onClick={() => handleEditClick(emp)}
+                  style={{ padding: "4px 8px", background: "#0070f3", color: "#fff", border: "none", cursor: "pointer", borderRadius: "4px" }}
+                >
+                  Edit
+                </button>
+                <button
+                  onClick={() => handleDelete(emp.id)}
+                  style={{ padding: "4px 8px", background: "#e00", color: "#fff", border: "none", cursor: "pointer", borderRadius: "4px" }}
+                >
+                  Delete
+                </button>
+              </td>
             </tr>
           ))}
         </tbody>
