@@ -71,7 +71,6 @@ export default function Home() {
 
     try {
       if (editId !== null) {
-        // Update existing employee
         const res = await fetch(`${API}/employees/${editId}`, {
           method: "PUT",
           headers: { "Content-Type": "application/json" },
@@ -83,7 +82,6 @@ export default function Home() {
           setEditId(null);
         }
       } else {
-        // Add new employee
         const res = await fetch(`${API}/employees`, {
           method: "POST",
           headers: { "Content-Type": "application/json" },
