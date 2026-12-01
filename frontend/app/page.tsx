@@ -9,8 +9,7 @@ type Employee = {
   role: string;
 };
 
-const API = process.env.NEXT_PUBLIC_API_URL!;
-
+const API = process.env.NEXT_PUBLIC_API_URL || "https://employee-crud-backend-yf2y.onrender.com";
 export default function Home() {
   const [employees, setEmployees] = useState<Employee[]>([]);
   const [name, setName] = useState("");
