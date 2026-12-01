@@ -9,35 +9,45 @@ type Employee = {
   role: string;
 };
 
-const API = "https://employee-crud-backend-yf2y.onrender.com";
+// Use the unique Render backend URL dedicated strictly to THIS second project
+const API = "https://YOUR-SECOND-PROJECT-BACKEND-URL.onrender.com";
+
 export default function Home() {
   const [employees, setEmployees] = useState<Employee[]>([]);
   const [name, setName] = useState("");
   const [role, setRole] = useState("");
-  const [editId, setEditId] = useState<number | null>(null);
   const [message, setMessage] = useState("");
-  const [loading, setLoading] = useState(false);
+  const [socketStatus, setSocketStatus] = useState("Connecting...");
 
   const loadEmployees = useCallback(async () => {
     try {
       const response = await fetch(`${API}/employees`);
-      if (!response.ok) throw new Error("Failed to load employees");
-      setEmployees(await response.json());
-    } catch {
+      if (!response.ok) throw new Error("Failed to load");
+      const data = await response.json();
+      setEmployees(data);
+      setMessage("");
+    } catch (err) {
       setMessage("Cannot connect to the backend.");
     }
   }, []);
 
   useEffect(() => {
     loadEmployees();
-    const socket = io(API);
 
-    socket.on("employeesUpdated", (data: Employee[]) => {
-      setEmployees(data);
+    const socket = io(API, {
+      transports: ["websocket", "polling"]
+    });
+
+    socket.on("connect", () => {
+      setSocketStatus("Real-time updates enabled");
     });
 
     socket.on("connect_error", () => {
-      setMessage("Real-time connection failed.");
+      setSocketStatus("Real-time connection failed.");
+    });
+
+    socket.on("employeeAdded", (newEmp) => {
+      setEmployees((prev) => [...prev, newEmp]);
     });
 
     return () => {
@@ -45,157 +55,74 @@ export default function Home() {
     };
   }, [loadEmployees]);
 
-  async function handleSubmit(e: React.FormEvent<HTMLFormElement>) {
+  const addEmployee = async (e: React.FormEvent) => {
     e.preventDefault();
-    setLoading(true);
-    setMessage("");
-
-    const isEditing = editId !== null;
+    if (!name || !role) return;
 
     try {
-      const response = await fetch(
-        isEditing ? `${API}/employees/${editId}` : `${API}/employees`,
-        {
-          method: isEditing ? "PUT" : "POST",
-          headers: { "Content-Type": "application/json" },
-          body: JSON.stringify({ name, role }),
-        }
-      );
-
-      const data = await response.json();
-      if (!response.ok) throw new Error(data.message || "Request failed");
-
-      setName("");
-      setRole("");
-      setEditId(null);
-      setMessage(isEditing ? "Employee updated!" : "Employee added!");
-      await loadEmployees();
-    } catch (error) {
-      setMessage(error instanceof Error ? error.message : "Request failed");
-    } finally {
-      setLoading(false);
-    }
-  }
-
-  async function deleteEmployee(id: number) {
-    if (!window.confirm("Delete this employee?")) return;
-
-    try {
-      const response = await fetch(`${API}/employees/${id}`, {
-        method: "DELETE",
+      const res = await fetch(`${API}/employees`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ name, role }),
       });
-
-      const data = await response.json();
-      if (!response.ok) throw new Error(data.message || "Delete failed");
-
-      if (editId === id) {
-        setEditId(null);
+      if (res.ok) {
         setName("");
         setRole("");
       }
-
-      setMessage("Employee deleted!");
-      await loadEmployees();
-    } catch (error) {
-      setMessage(error instanceof Error ? error.message : "Delete failed");
+    } catch (err) {
+      console.error("Error adding employee:", err);
     }
-  }
+  };
 
   return (
-    <main
-      style={{
-        maxWidth: 850,
-        margin: "40px auto",
-        padding: 24,
-        fontFamily: "Arial, sans-serif",
-        color: "#1f2937",
-        background: "#ffffff",
-         borderRadius: 8,
-      }}
-    >
-      <h1>Employee Management System</h1>
-      <p>Next.js + Node.js + Socket.IO</p>
+    <main style={{ padding: "40px", maxWidth: "600px", margin: "0 auto", fontFamily: "sans-serif" }}>
+      <h1>Employee Management System (Project 2)</h1>
+      <p style={{ color: "#666" }}>Next.js + Node.js + Socket.IO</p>
+      <p style={{ color: socketStatus.includes("enabled") ? "green" : "red", fontSize: "14px" }}>
+        • {socketStatus}
+      </p>
 
-      {message && <p role="status">{message}</p>}
+      {message && <p style={{ color: "red" }}>{message}</p>}
 
-      <h2>{editId === null ? "Add Employee" : "Edit Employee"}</h2>
-
-      <form
-        onSubmit={handleSubmit}
-        style={{ display: "grid", gap: 12, maxWidth: 400 }}
-      >
+      <form onSubmit={addEmployee} style={{ display: "flex", flexDirection: "column", gap: "10px", margin: "20px 0" }}>
         <input
+          type="text"
           placeholder="Employee name"
           value={name}
           onChange={(e) => setName(e.target.value)}
-          required
-          maxLength={100}
-          style={{ padding: 12 }}
+          style={{ padding: "10px", fontSize: "16px" }}
         />
         <input
+          type="text"
           placeholder="Employee role"
           value={role}
           onChange={(e) => setRole(e.target.value)}
-          required
-          maxLength={100}
-          style={{ padding: 12 }}
+          style={{ padding: "10px", fontSize: "16px" }}
         />
-        <button disabled={loading} type="submit" style={{ padding: 12 }}>
-          {loading ? "Please wait..." : editId === null ? "Add Employee" : "Save Changes"}
+        <button type="submit" style={{ padding: "10px", background: "#333", color: "#fff", border: "none", cursor: "pointer" }}>
+          Add Employee
         </button>
-
-        {editId !== null && (
-          <button
-            type="button"
-            onClick={() => {
-              setEditId(null);
-              setName("");
-              setRole("");
-            }}
-          >
-            Cancel Edit
-          </button>
-        )}
       </form>
 
       <h2>Employees ({employees.length})</h2>
-
-      <table style={{ width: "100%", borderCollapse: "collapse", textAlign: "left" }}>
+      <table style={{ width: "100%", borderCollapse: "collapse", marginTop: "10px" }}>
         <thead>
-          <tr>
-            <th style={{ padding: 10 }}>ID</th>
-            <th style={{ padding: 10 }}>Name</th>
-            <th style={{ padding: 10 }}>Role</th>
-            <th style={{ padding: 10 }}>Actions</th>
+          <tr style={{ background: "#f4f4f4", textAlign: "left" }}>
+            <th style={{ padding: "8px", border: "1px solid #ddd" }}>ID</th>
+            <th style={{ padding: "8px", border: "1px solid #ddd" }}>Name</th>
+            <th style={{ padding: "8px", border: "1px solid #ddd" }}>Role</th>
           </tr>
         </thead>
         <tbody>
-          {employees.map((employee) => (
-            <tr key={employee.id}>
-              <td style={{ padding: 10 }}>{employee.id}</td>
-              <td style={{ padding: 10 }}>{employee.name}</td>
-              <td style={{ padding: 10 }}>{employee.role}</td>
-              <td style={{ padding: 10 }}>
-                <button
-                  type="button"
-                  onClick={() => {
-                    setEditId(employee.id);
-                    setName(employee.name);
-                    setRole(employee.role);
-                  }}
-                >
-                  Edit
-                </button>{" "}
-                <button type="button" onClick={() => deleteEmployee(employee.id)}>
-                  Delete
-                </button>
-              </td>
+          {employees.map((emp) => (
+            <tr key={emp.id}>
+              <td style={{ padding: "8px", border: "1px solid #ddd" }}>{emp.id}</td>
+              <td style={{ padding: "8px", border: "1px solid #ddd" }}>{emp.name}</td>
+              <td style={{ padding: "8px", border: "1px solid #ddd" }}>{emp.role}</td>
             </tr>
           ))}
         </tbody>
       </table>
-
-      <p style={{ color: "green", marginTop: 24 }}>● Real-time updates enabled</p>
     </main>
   );
 }
