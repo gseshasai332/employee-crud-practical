@@ -44,7 +44,6 @@ app.post('/employees', (req, res) => {
   res.status(201).json(newEmployee);
 });
 
-// PUT: Update an employee
 app.put('/employees/:id', (req, res) => {
   const { id } = req.params;
   const { name, role } = req.body;
@@ -59,7 +58,6 @@ app.put('/employees/:id', (req, res) => {
   res.json(employee);
 });
 
-// DELETE: Remove an employee
 app.delete('/employees/:id', (req, res) => {
   const { id } = req.params;
   const index = employees.findIndex(e => String(e.id) === String(id));
