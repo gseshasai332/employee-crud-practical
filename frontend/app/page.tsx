@@ -115,7 +115,7 @@ export default function Home() {
 
   return (
     <main style={{ padding: "40px", maxWidth: "600px", margin: "0 auto", fontFamily: "sans-serif" }}>
-      <h1>Project 2</h1>
+      <h1>Employee CRUD Application</h1>
       <p style={{ color: "#666" }}>Next.js + Node.js + Socket.IO</p>
       <p style={{ color: socketStatus.includes("enabled") ? "green" : "red", fontSize: "14px" }}>
         • {socketStatus}
